@@ -1,0 +1,97 @@
+[
+    {
+        "po_number": "PO-000001",
+        "vendor_id": "V001",
+        "currency": "TRY",
+        "order_date": "2026-11-02",
+        "delivery_date": "2026-11-20",
+        "items": [
+            {
+                "material_no": "MAT-100",
+                "quantity": 10,
+                "price": "25.50"
+            },
+            {
+                "material_no": "MAT-200",
+                "quantity": 5,
+                "price": "100.00"
+            }
+        ],
+        "total_amount": "755.00"
+    },
+    {
+        "po_number": "PO-000002",
+        "vendor_id": "V002",
+        "currency": "USD",
+        "order_date": "2026-11-05",
+        "delivery_date": "2026-12-01",
+        "items": [
+            {
+                "material_no": "MAT-300",
+                "quantity": 2,
+                "price": "1500.75"
+            }
+        ],
+        "total_amount": "3001.50"
+    },
+    {
+        "po_number": "PO-000003",
+        "vendor_id": "V003",
+        "currency": "EUR",
+        "order_date": "2026-11-10",
+        "delivery_date": "2026-11-25",
+        "items": [
+            {
+                "material_no": "MAT-100",
+                "quantity": 1,
+                "price": "99.99"
+            }
+        ],
+        "total_amount": "99.99"
+    },
+    {
+        "po_number": "PO-000007",
+        "vendor_id": "V007",
+        "currency": "GBP",
+        "order_date": "2026-11-20",
+        "delivery_date": "2026-12-10",
+        "items": [
+            {
+                "material_no": "MAT-700",
+                "quantity": 1,
+                "price": "250.00"
+            }
+        ],
+        "total_amount": "250.00"
+    },
+    {
+        "po_number": "PO-000011",
+        "vendor_id": "V011",
+        "currency": "EUR",
+        "order_date": "2026-11-26",
+        "delivery_date": "2026-12-16",
+        "items": [
+            {
+                "material_no": "MAT-110",
+                "quantity": 3,
+                "price": "12.345"
+            }
+        ],
+        "total_amount": "37.035"
+    },
+    {
+        "po_number": "PO-000014",
+        "vendor_id": "V014",
+        "currency": "TRY",
+        "order_date": "2026-12-01",
+        "delivery_date": "2026-12-02",
+        "items": [
+            {
+                "material_no": "MAT-140",
+                "quantity": 1,
+                "price": "5.00"
+            }
+        ],
+        "total_amount": "5.00"
+    }
+]

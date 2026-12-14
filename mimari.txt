@@ -1,0 +1,232 @@
+SİPARİŞ - FATURA DOĞRULAMA VE EŞLEŞTİRME UYGULAMASI
+MİMARİ DOKÜMANI
+====================================================================
+
+1. AMAÇ
+--------------------------------------------------------------------
+Uygulama, iki CSV dosyasındaki satın alma siparişlerini (PO) ve
+faturaları okur, Pydantic ile doğrular, geçerli siparişleri
+faturalarla karşılaştırır ve sonuçları JSON dosyaları olarak yazar.
+
+Tüm kod tek dosyadadır: main.py. Çalıştırmak için:
+
+    python3 main.py
+
+Gereksinim: Python 3.10+ ve pydantic (v2).
+
+
+2. DOSYA YAPISI
+--------------------------------------------------------------------
+GİRDİ
+  orders_test.csv         Sipariş satırları (her satır bir kalem)
+  invoices_test.csv       Fatura satırları (her satır bir kalem)
+
+KOD
+  main.py                 Modeller, okuma, doğrulama, eşleştirme, çıktı
+
+ÇIKTI (main.py her çalıştığında yeniden yazar)
+  valid_orders.json       Doğrulamayı geçen siparişler
+  rejected_orders.json    Reddedilen siparişler ve hata sebepleri
+  rejected_invoices.json  Reddedilen faturalar ve hata sebepleri
+  matching_results.json   Sipariş-fatura eşleştirme bulguları
+
+Not: Geçerli faturalar için ayrı bir çıktı dosyası yoktur. Geçerli
+faturalar yalnızca eşleştirmede kullanılır.
+
+
+3. VERİ AKIŞI
+--------------------------------------------------------------------
+
+  orders_test.csv ----+                       +--> valid_orders.json
+                      |                       |
+  invoices_test.csv --+                       +--> rejected_orders.json
+                      v                       |
+              [1] CSV OKUMA                   +--> rejected_invoices.json
+                      |                       |
+                      v                       |
+              [2] GRUPLAMA ---> [3] SÖZLÜK    |
+        (PO / fatura no ile)     OLUŞTURMA    |
+                                      |       |
+                                      v       |
+                            [4] PYDANTIC DOĞRULAMA
+                              /              \
+                       geçerli                reddedilen
+                          |                       |
+                          v                       v
+                  [5] EŞLEŞTİRME          [6] HATA METNİ ÜRETİMİ
+                          |                       |
+                          +-----------+-----------+
+                                      v
+                              [7] JSON YAZMA
+
+
+Adımlar:
+
+[1] CSV okuma
+    Her iki dosya csv.DictReader ile okunur. Sipariş satırları
+    order_rows, fatura satırları invoice_rows listesinde tutulur
+    (iki liste ayrı olmalıdır; aynı değişken kullanılırsa biri
+    diğerini ezer).
+
+[2] Gruplama
+    CSV'de bir siparişin her kalemi ayrı satırdır. Satırlar,
+    siparişler için po_number'a, faturalar için invoice_number'a
+    göre gruplanır (collections.defaultdict).
+
+[3] Sözlük oluşturma (orders_data, invoices_data)
+    Her grup, modele verilecek tek bir sözlüğe dönüşür:
+    - Başlık alanları grubun ilk satırından alınır.
+    - Kalemler "items" listesine toplanır. CSV'deki unit_price
+      sütunu, modelde "price" alanına eşlenir.
+    - total_amount CSV'de yoktur. safe_total() ile kalemlerden
+      hesaplanır (miktar x birim fiyat toplamı).
+    - safe_total() çevrilemeyen bir değerle (örn. miktar "abc")
+      karşılaşırsa None döner. Anahtar yine de sözlükte bulunur ki
+      Pydantic doğrulayıcısı çalışsın ve Türkçe hata üretsin.
+
+[4] Pydantic doğrulama
+    Her sözlük PurchaseOrder.model_validate() veya
+    Invoice.model_validate() ile doğrulanır.
+    - Başarılıysa valid_orders / valid_invoices listesine girer.
+    - ValidationError olursa reddedilen listesine {"data", "errors"}
+      olarak eklenir. Tek bir hatada durmaz, tüm kayıtlar işlenir.
+
+[5] Eşleştirme (match_invoice)
+    Yalnızca geçerli kayıtlar karşılaştırılır; po_number'ı aynı olan
+    her sipariş-fatura çifti için çalışır. Bir siparişin birden çok
+    faturası varsa her biri ayrı bir satır olarak raporlanır.
+
+[6] Hata metni üretimi
+    value_error tipindeki hatalar "Hata: <mesaj>" biçimine çevrilir.
+    Diğer tipler Pydantic'in kendi mesajıyla yazılır.
+
+[7] JSON yazma
+    json.dumps(..., indent=4, ensure_ascii=False) ve UTF-8 ile yazılır.
+    Türkçe karakterler bozulmaz.
+
+
+4. VERİ MODELLERİ
+--------------------------------------------------------------------
+
+Currency (Enum)       USD, EUR, GBP, TRY
+
+LineItem              Bir sipariş/fatura kalemi
+  material_no : str
+  quantity    : int      (before-validator: sayıya çevrilemezse
+                          Türkçe hata verir)
+  price       : Decimal
+  total       : @property, quantity x price
+
+PurchaseOrder         Satın alma siparişi
+  po_number     : str    (desen: PO-######)
+  vendor_id     : str
+  currency      : Currency
+  order_date    : date
+  delivery_date : date
+  items         : list[LineItem]
+  total_amount  : Decimal
+
+Invoice               Fatura
+  invoice_number: str    (desen: INV-######)
+  po_number     : str    (desen: PO-######)
+  vendor_id     : str
+  buyer_id      : str
+  currency      : Currency
+  order_date    : date
+  invoice_date  : date
+  items         : list[LineItem]
+  total_amount  : Decimal
+
+Para ve tutar alanlarında float değil Decimal kullanılır; böylece
+ondalık hassasiyet korunur. JSON çıktısında Decimal değerler string
+olarak yazılır (örn. "25.50").
+
+
+5. DOĞRULAMA KURALLARI
+--------------------------------------------------------------------
+
+Her iki modelde ortak:
+  - Tarih alanları "YYYY-MM-DD" biçiminde olmalıdır
+    (DATE_FORMATS listesinde yeni biçim eklenebilir).
+  - Sipariş tarihi bugünden sonra olamaz.
+  - Toplam tutar negatif olamaz.
+  - Toplam tutar, kalem toplamlarıyla eşleşmelidir.
+  - Kalem miktarı ve fiyatı sıfırdan büyük olmalıdır.
+  - Malzeme numarası en az 3 karakter olmalıdır.
+  - vendor_id / po_number baştaki-sondaki boşluklardan temizlenir
+    ve büyük harfe çevrilir.
+
+Yalnızca PurchaseOrder:
+  - Teslimat tarihi sipariş tarihinden önce olamaz.
+  - Bir siparişte malzeme numaraları benzersiz olmalıdır.
+  - total_amount sayıya çevrilemezse Türkçe hata verilir.
+
+Yalnızca Invoice:
+  - vendor_id ve buyer_id boş olamaz; temizlenip büyük harfe
+    çevrilir.
+
+Doğrulayıcı modları:
+  - mode="before": ham girdiyi (string) alır; tip dönüşümünden önce
+    çalışır (tarih ve sayı ayrıştırma).
+  - mode="after": dönüşümden sonra, tipli değeri alır.
+  - model_validator(mode="after"): birden çok alanı birlikte kontrol
+    eder (tarih sırası, tutar tutarlılığı).
+
+
+6. EŞLEŞTİRME KURALLARI (match_invoice)
+--------------------------------------------------------------------
+Aşağıdaki durumlarda "issues" listesine bir bulgu eklenir:
+
+  - Sipariş tarihi eşleşmiyor
+  - Para birimi eşleşmiyor
+  - Tedarikçi ID eşleşmiyor
+  - Toplam tutar farkı, sipariş tutarının %2'sini (tolerance=0.02)
+    aşıyor
+  - Bir malzeme faturada var ama siparişte yok
+  - Bir malzeme siparişte var ama faturada yok
+  - Aynı malzemede miktar veya fiyat farklı
+
+"issues" boş liste ise sipariş ile fatura uyumludur.
+
+
+7. ÇIKTI BİÇİMLERİ
+--------------------------------------------------------------------
+
+valid_orders.json
+  PurchaseOrder alanlarının tamamı; tarihler ISO string, tutarlar
+  string.
+
+rejected_orders.json
+  [{"po_number": "PO-000004",
+    "errors": ["Hata: Teslimat tarihi sipariş tarihinden önce
+                olamaz."]}]
+
+rejected_invoices.json
+  [{"invoice_number": "INV-000005", "errors": ["Hata: ..."]}]
+
+matching_results.json
+  [{"po_number": "PO-000001",
+    "invoice_number": "INV-000001",
+    "issues": []}]
+
+
+8. TASARIM KARARLARI VE SINIRLAR
+--------------------------------------------------------------------
+  - Hatalı kayıt işlemi durdurmaz; reddedilir ve sebebiyle
+    raporlanır.
+  - Toplam tutar CSV'den değil kalemlerden hesaplanır. Bu nedenle
+    "toplam tutar kalemlerle eşleşmiyor" kontrolü kalemlerin
+    kendisini doğrulamaktan çok iç tutarlılığı sınar.
+  - Dosya adları kodda sabittir (orders_test.csv vb.); komut satırı
+    parametresi yoktur.
+  - Tüm kod tek dosyadadır. Büyürse şu bölünme önerilir:
+        models.py     (Currency, LineItem, PurchaseOrder, Invoice)
+        loader.py     (CSV okuma, gruplama, sözlük oluşturma)
+        matching.py   (match_invoice)
+        main.py       (akışı yöneten giriş noktası)
+  - PurchaseOrder ve Invoice arasında tekrar eden doğrulayıcılar
+    (tarih ayrıştırma, tutar kontrolü) ortak bir temel sınıfa
+    taşınabilir.
+  - TR_MESSAGES sözlüğü şu an fiilen çeviri yapmaz; "Value error"
+    anahtarı Pydantic'in hata tipiyle (value_error) eşleşmez. Hata
+    öneki doğrudan koddaki "Hata: ..." biçimlendirmesinden gelir.

@@ -1,0 +1,52 @@
+[
+    {
+        "po_number": "PO-000004",
+        "errors": [
+            "Hata: Teslimat tarihi sipariş tarihinden önce olamaz."
+        ]
+    },
+    {
+        "po_number": "PO-000005",
+        "errors": [
+            "Hata: Sipariş tarihi bugünden sonra olamaz."
+        ]
+    },
+    {
+        "po_number": "PO-000006",
+        "errors": [
+            "Hata: Toplam tutar negatif olamaz."
+        ]
+    },
+    {
+        "po_number": "PO-000008",
+        "errors": [
+            "Hata: Kalemlerin fiyatı sıfırdan büyük olmalıdır."
+        ]
+    },
+    {
+        "po_number": "PO-000009",
+        "errors": [
+            "Hata: Tarih formatı geçersiz: '10.12.2026'",
+            "Hata: Tarih formatı geçersiz: '20.12.2026'"
+        ]
+    },
+    {
+        "po_number": "PO-000010",
+        "errors": [
+            "Hata: Kalemlerin malzeme numarası 3 haneden kısa olamaz"
+        ]
+    },
+    {
+        "po_number": "PO-000012",
+        "errors": [
+            "Hata: Miktar geçerli bir sayı olmalıdır: 'abc'",
+            "Hata: Toplam tutar geçerli bir sayı olmalıdır (kalem değerleri hesaplanamadı): None"
+        ]
+    },
+    {
+        "po_number": "PO-000013",
+        "errors": [
+            "Hata: Kalemlerin malzeme numaraları benzersiz olmalıdır."
+        ]
+    }
+]

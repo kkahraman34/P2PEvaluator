@@ -1,0 +1,60 @@
+[
+    {
+        "po_number": "PO-000001",
+        "invoice_number": "INV-000001",
+        "issues": []
+    },
+    {
+        "po_number": "PO-000001",
+        "invoice_number": "INV-000006",
+        "issues": [
+            "Toplam tutar farkı toleransı aşıyor: 500.00",
+            "MAT-200: siparişte var, faturada yok"
+        ]
+    },
+    {
+        "po_number": "PO-000001",
+        "invoice_number": "INV-000015",
+        "issues": [
+            "Toplam tutar farkı toleransı aşıyor: 500.00",
+            "MAT-200: siparişte var, faturada yok"
+        ]
+    },
+    {
+        "po_number": "PO-000001",
+        "invoice_number": "INV-000017",
+        "issues": [
+            "Toplam tutar farkı toleransı aşıyor: 500.00",
+            "MAT-200: siparişte var, faturada yok"
+        ]
+    },
+    {
+        "po_number": "PO-000002",
+        "invoice_number": "INV-000002",
+        "issues": [
+            "MAT-300: miktar veya fiyat farklı"
+        ]
+    },
+    {
+        "po_number": "PO-000003",
+        "invoice_number": "INV-000003",
+        "issues": [
+            "Para birimi eşleşmiyor"
+        ]
+    },
+    {
+        "po_number": "PO-000003",
+        "invoice_number": "INV-000008",
+        "issues": [
+            "Toplam tutar farkı toleransı aşıyor: 10.00",
+            "MAT-999: faturada var, siparişte yok"
+        ]
+    },
+    {
+        "po_number": "PO-000014",
+        "invoice_number": "INV-000004",
+        "issues": [
+            "Sipariş tarihi eşleşmiyor"
+        ]
+    }
+]

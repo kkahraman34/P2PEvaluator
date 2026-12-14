@@ -1,0 +1,33 @@
+[
+    {
+        "invoice_number": "INV-000011",
+        "errors": [
+            "String should match pattern '^PO-\\d{6}$'"
+        ]
+    },
+    {
+        "invoice_number": "INV-000012",
+        "errors": [
+            "Hata: Miktar geçerli bir sayı olmalıdır: 'abc'",
+            "Decimal input should be an integer, float, string or Decimal object"
+        ]
+    },
+    {
+        "invoice_number": "INV-000013",
+        "errors": [
+            "Hata: Sipariş tarihi bugünden sonra olamaz."
+        ]
+    },
+    {
+        "invoice_number": "INV-000014",
+        "errors": [
+            "Hata: Toplam tutar negatif olamaz."
+        ]
+    },
+    {
+        "invoice_number": "INV-16",
+        "errors": [
+            "String should match pattern 'INV-\\d{6}$'"
+        ]
+    }
+]
