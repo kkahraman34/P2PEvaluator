@@ -1,6 +1,6 @@
 # P2PEvaluator
 
-Procure-to-pay (P2P) süreçleri için sipariş-fatura doğrulama ve eşleştirme uygulaması. Satın alma siparşlerini (PO) ve faturaları CSV'den okur, Pydantic ile doğrular, geçerli siparişleri faturalarla karşılaştırır ve sonuçları JSON olarak yazar.
+Procure-to-pay (P2P) süreçleri için sipariş-fatura doğrulama ve eşleştirme uygulaması. Satın alma siparişlerini (PO) ve faturaları CSV'den okur, Pydantic ile doğrular, geçerli siparişleri faturalarla karşılaştırır ve sonuçları JSON olarak yazar.
 
 Ayrıntılı tasarım için `architecture.txt` dosyasına bakın.
 
