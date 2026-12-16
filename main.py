@@ -6,6 +6,8 @@ from collections import defaultdict
 import csv
 from typing import Any
 import json
+from settings import Settings
+from fastapi import FastAPI, HTTPException
 
 class Currency(str, Enum):
     USD = "USD"
@@ -285,7 +287,7 @@ for data in invoices_data:
     except ValidationError as e:
         rejected_invoices.append({"data": data, "errors": e.errors()})
 
-def match_invoice(po_valid: PurchaseOrder, inv_valid: Invoice, tolerance: Decimal = Decimal("0.02")) -> list[str]:
+def match_invoice(po_valid: PurchaseOrder, inv_valid: Invoice, tolerance: Decimal = Settings.match_tolerance) -> list[str]:
     issues: list[str] = []
 
     if po_valid.order_date != inv_valid.order_date:
@@ -380,3 +382,17 @@ with open("matching_results.json", "w", encoding="utf-8") as f:
 
 with open("rejected_invoices.json", "w", encoding="utf-8") as f:
     f.write(rejected_invoices_json)
+
+schema = PurchaseOrder.model_json_schema()
+with open("purchase_order_schema.json", "w", encoding="utf-8") as f:
+    json.dump(schema, f, indent=2, ensure_ascii=False)
+
+app = FastAPI(title="P2P Evaluator API", version="1.0.0")
+@app.post("/validate_purchase_order")
+def validate_purchase_order(po_data: dict[str, Any]) -> dict[str, str]:
+    try:
+        po_valid = PurchaseOrder.model_validate(po_data)
+    except ValidationError as e:
+        raise HTTPException(status_code=422, detail=e.errors(include_url=False, include_context=False))
+    return {"status": "valid", "po_number": po_valid.po_number}
+

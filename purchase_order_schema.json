@@ -1,0 +1,97 @@
+{
+  "$defs": {
+    "Currency": {
+      "enum": [
+        "USD",
+        "EUR",
+        "GBP",
+        "TRY"
+      ],
+      "title": "Currency",
+      "type": "string"
+    },
+    "LineItem": {
+      "properties": {
+        "material_no": {
+          "title": "Material No",
+          "type": "string"
+        },
+        "quantity": {
+          "title": "Quantity",
+          "type": "integer"
+        },
+        "price": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Price"
+        }
+      },
+      "required": [
+        "material_no",
+        "quantity",
+        "price"
+      ],
+      "title": "LineItem",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "po_number": {
+      "pattern": "^PO-\\d{6}$",
+      "title": "Po Number",
+      "type": "string"
+    },
+    "vendor_id": {
+      "title": "Vendor Id",
+      "type": "string"
+    },
+    "currency": {
+      "$ref": "#/$defs/Currency"
+    },
+    "order_date": {
+      "format": "date",
+      "title": "Order Date",
+      "type": "string"
+    },
+    "delivery_date": {
+      "format": "date",
+      "title": "Delivery Date",
+      "type": "string"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/LineItem"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "total_amount": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "title": "Total Amount"
+    }
+  },
+  "required": [
+    "po_number",
+    "vendor_id",
+    "currency",
+    "order_date",
+    "delivery_date",
+    "items",
+    "total_amount"
+  ],
+  "title": "PurchaseOrder",
+  "type": "object"
+}
