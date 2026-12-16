@@ -7,12 +7,19 @@ Ayrıntılı tasarım için `architecture.txt` dosyasına bakın.
 ## Gereksinimler
 
 - Python 3.10+
-- pydantic v2 (`pip install -r requirements.txt`)
+- pydantic v2, pydantic-settings, fastapi (`pip install -r requirements.txt`)
 
 ## Çalıştırma
 
 ```bash
 python3 main.py
+```
+
+API'yi başlatmak için uvicorn ayrıca kurulmalıdır:
+
+```bash
+pip install uvicorn
+uvicorn main:app
 ```
 
 ## Girdi ve çıktı
@@ -39,12 +46,19 @@ See `architecture.txt` for the detailed design.
 ### Requirements
 
 - Python 3.10+
-- pydantic v2 (`pip install -r requirements.txt`)
+- pydantic v2, pydantic-settings, fastapi (`pip install -r requirements.txt`)
 
 ### Running
 
 ```bash
 python3 main.py
+```
+
+To start the API, uvicorn must be installed separately:
+
+```bash
+pip install uvicorn
+uvicorn main:app
 ```
 
 ### Input and output
