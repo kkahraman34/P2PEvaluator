@@ -32,6 +32,8 @@ class LineItem(BaseModel):
     @field_validator("quantity", mode="before")
     @classmethod
     def check_quantity(cls, v: Any) -> int:
+        if isinstance(v, float) and not v.is_integer():
+            raise ValueError(f"Miktar tam sayı olmalıdır: {v!r}")
         try:
             return int(v)
         except (TypeError, ValueError):
@@ -121,17 +123,12 @@ class PurchaseOrder(BaseModel):
     def check_po_number(cls, v: Any) -> str:
         if not isinstance(v, str) or not v.strip():
             raise ValueError(f"Sipariş numarası geçerli bir string olmalıdır: {v!r}")
-        return v.strip()
-
-    @field_validator("po_number", mode="after")
-    @classmethod
-    def check_po_number_uppercase(cls, v: str) -> str:
-        return v.upper()
+        return v.strip().upper()
 
 
 
 class Invoice(BaseModel):
-    invoice_number: str = Field(pattern=r"INV-\d{6}$")
+    invoice_number: str = Field(pattern=r"^INV-\d{6}$")
     po_number: str = Field(pattern=r"^PO-\d{6}$")
     vendor_id: str
     buyer_id: str
@@ -140,6 +137,11 @@ class Invoice(BaseModel):
     invoice_date: date
     items: list[LineItem]
     total_amount: Decimal
+
+    @field_validator("po_number", mode="before")
+    @classmethod
+    def normalize_po_number(cls, v: Any) -> Any:
+        return v.strip().upper() if isinstance(v, str) else v
 
     @field_validator("invoice_date", "order_date", mode="before")
     @classmethod
@@ -173,6 +175,19 @@ class Invoice(BaseModel):
                     continue
         raise ValueError(f"Tarih formatı geçersiz: {v!r}")
 
+    @field_validator("invoice_date")
+    @classmethod
+    def check_invoice_date(cls, v: date) -> date:
+        if v > date.today():
+            raise ValueError("Fatura tarihi bugünden sonra olamaz.")
+        return v
+
+    @model_validator(mode="after")
+    def check_dates(self):
+        if self.invoice_date < self.order_date:
+            raise ValueError("Fatura tarihi sipariş tarihinden önce olamaz.")
+        return self
+
     @model_validator(mode="after")
     def check_amounts(self):
         if self.total_amount < Decimal("0.00"):
@@ -198,7 +213,7 @@ class Invoice(BaseModel):
             raise ValueError(f"ID geçerli bir string olmalıdır: {v!r}")
         return v.strip()
 
-    @field_validator("vendor_id", "po_number", "buyer_id", mode="after")
+    @field_validator("vendor_id", "buyer_id", mode="after")
     @classmethod
     def check_ids_uppercase(cls, v: str) -> str:
         return v.upper()
@@ -221,7 +236,7 @@ def safe_total(items: list[dict[str, str]]) -> Decimal | None:
     """Kalem toplamını hesaplar; çevrilemeyen değer varsa None döner (hatayı Pydantic raporlar)."""
     try:
         return sum((Decimal(r["quantity"]) * Decimal(r["unit_price"]) for r in items), Decimal("0"))
-    except InvalidOperation:
+    except (InvalidOperation, TypeError):
         return None
 
 
@@ -287,8 +302,11 @@ for data in invoices_data:
     except ValidationError as e:
         rejected_invoices.append({"data": data, "errors": e.errors()})
 
-def match_invoice(po_valid: PurchaseOrder, inv_valid: Invoice, tolerance: Decimal = Settings.match_tolerance) -> list[str]:
+def check_invoice_match(po_valid: PurchaseOrder, inv_valid: Invoice, tolerance: Decimal = Settings.match_tolerance) -> list[str]:
     issues: list[str] = []
+
+    if po_valid.po_number != inv_valid.po_number:
+        issues.append("Sipariş numarası eşleşmiyor")
 
     if po_valid.order_date != inv_valid.order_date:
         issues.append("Sipariş tarihi eşleşmiyor")
@@ -361,7 +379,7 @@ matching_results_json = json.dumps(
         {
             "po_number": po_valid.po_number,
             "invoice_number": inv_valid.invoice_number,
-            "issues": match_invoice(po_valid, inv_valid),
+            "issues": check_invoice_match(po_valid, inv_valid),
         }
         for po_valid in valid_orders
         for inv_valid in valid_invoices
@@ -396,3 +414,54 @@ def validate_purchase_order(po_data: dict[str, Any]) -> dict[str, str]:
         raise HTTPException(status_code=422, detail=e.errors(include_url=False, include_context=False))
     return {"status": "valid", "po_number": po_valid.po_number}
 
+@app.post("/validate_invoice")
+def validate_invoice(inv_data: dict[str, Any]) -> dict[str, str]:
+    try:
+        inv_valid = Invoice.model_validate(inv_data)
+    except ValidationError as e:
+        raise HTTPException(status_code=422, detail=e.errors(include_url=False, include_context=False))
+    return {"status": "valid", "invoice_number": inv_valid.invoice_number}
+
+@app.post("/match_invoice")
+def match_invoice(po_data: dict[str, Any], inv_data: dict[str, Any]) -> dict[str, Any]:
+    try:
+        po_valid = PurchaseOrder.model_validate(po_data)
+    except ValidationError as e:
+        raise HTTPException(status_code=422, detail=e.errors(include_url=False, include_context=False))
+
+    try:
+        inv_valid = Invoice.model_validate(inv_data)
+    except ValidationError as e:
+        raise HTTPException(status_code=422, detail=e.errors(include_url=False, include_context=False))
+
+    issues = check_invoice_match(po_valid, inv_valid)
+    return {
+        "po_number": po_valid.po_number,
+        "invoice_number": inv_valid.invoice_number,
+        "issues": issues
+    }
+
+@app.post("/match_request")
+def match_request(request_data: dict[str, Any]) -> dict[str, Any]:
+    po_data = request_data.get("purchase_order")
+    inv_data = request_data.get("invoice")
+
+    if not po_data or not inv_data:
+        raise HTTPException(status_code=400, detail="Hem purchase_order hem de invoice verisi sağlanmalıdır.")
+
+    try:
+        po_valid = PurchaseOrder.model_validate(po_data)
+    except ValidationError as e:
+        raise HTTPException(status_code=422, detail=e.errors(include_url=False, include_context=False))
+
+    try:
+        inv_valid = Invoice.model_validate(inv_data)
+    except ValidationError as e:
+        raise HTTPException(status_code=422, detail=e.errors(include_url=False, include_context=False))
+
+    issues = check_invoice_match(po_valid, inv_valid)
+    return {
+        "po_number": po_valid.po_number,
+        "invoice_number": inv_valid.invoice_number,
+        "issues": issues
+    }
