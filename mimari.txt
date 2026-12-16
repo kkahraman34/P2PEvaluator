@@ -8,11 +8,23 @@ Uygulama, iki CSV dosyasındaki satın alma siparişlerini (PO) ve
 faturaları okur, Pydantic ile doğrular, geçerli siparişleri
 faturalarla karşılaştırır ve sonuçları JSON dosyaları olarak yazar.
 
-Tüm kod tek dosyadadır: main.py. Çalıştırmak için:
+Aynı doğrulama ve eşleştirme kuralları HTTP API (FastAPI) ile de
+kullanılabilir.
+
+Uygulama kodu main.py, ayarlar settings.py dosyasındadır. Toplu
+çalıştırmak için:
 
     python3 main.py
 
-Gereksinim: Python 3.10+ ve pydantic (v2).
+API'yi başlatmak için (uvicorn ayrıca kurulmalıdır):
+
+    uvicorn main:app
+
+Not: main.py içe aktarıldığında toplu akış da çalışır; API
+başlatılırken CSV dosyaları okunur ve çıktı dosyaları yeniden
+yazılır.
+
+Gereksinim: Python 3.10+, pydantic (v2), pydantic-settings, fastapi.
 
 
 2. DOSYA YAPISI
@@ -22,13 +34,17 @@ GİRDİ
   invoices_test.csv       Fatura satırları (her satır bir kalem)
 
 KOD
-  main.py                 Modeller, okuma, doğrulama, eşleştirme, çıktı
+  main.py                 Modeller, okuma, doğrulama, eşleştirme,
+                          çıktı, API
+  settings.py             Ayarlar (.env dosyasından okunur)
 
 ÇIKTI (main.py her çalıştığında yeniden yazar)
   valid_orders.json       Doğrulamayı geçen siparişler
   rejected_orders.json    Reddedilen siparişler ve hata sebepleri
   rejected_invoices.json  Reddedilen faturalar ve hata sebepleri
   matching_results.json   Sipariş-fatura eşleştirme bulguları
+  purchase_order_schema.json
+                          PurchaseOrder modelinin JSON Schema'sı
 
 Not: Geçerli faturalar için ayrı bir çıktı dosyası yoktur. Geçerli
 faturalar yalnızca eşleştirmede kullanılır.
@@ -91,7 +107,7 @@ Adımlar:
     - ValidationError olursa reddedilen listesine {"data", "errors"}
       olarak eklenir. Tek bir hatada durmaz, tüm kayıtlar işlenir.
 
-[5] Eşleştirme (match_invoice)
+[5] Eşleştirme (check_invoice_match)
     Yalnızca geçerli kayıtlar karşılaştırılır; po_number'ı aynı olan
     her sipariş-fatura çifti için çalışır. Bir siparişin birden çok
     faturası varsa her biri ayrı bir satır olarak raporlanır.
@@ -113,7 +129,8 @@ Currency (Enum)       USD, EUR, GBP, TRY
 LineItem              Bir sipariş/fatura kalemi
   material_no : str
   quantity    : int      (before-validator: sayıya çevrilemezse
-                          Türkçe hata verir)
+                          Türkçe hata verir; ondalıklı veya
+                          sonsuz değerler reddedilir)
   price       : Decimal
   total       : @property, quantity x price
 
@@ -154,7 +171,11 @@ Her iki modelde ortak:
   - Kalem miktarı ve fiyatı sıfırdan büyük olmalıdır.
   - Malzeme numarası en az 3 karakter olmalıdır.
   - vendor_id / po_number baştaki-sondaki boşluklardan temizlenir
-    ve büyük harfe çevrilir.
+    ve büyük harfe çevrilir. po_number'da bu işlem desen
+    kontrolünden önce yapılır.
+  - Kalem miktarı tam sayı olmalıdır.
+  - Toplam hesabında eksik veya çevrilemeyen kalem değeri programı
+    durdurmaz; kayıt reddedilir.
 
 Yalnızca PurchaseOrder:
   - Teslimat tarihi sipariş tarihinden önce olamaz.
@@ -162,6 +183,10 @@ Yalnızca PurchaseOrder:
   - total_amount sayıya çevrilemezse Türkçe hata verilir.
 
 Yalnızca Invoice:
+  - invoice_number "INV-######" biçiminde olmalıdır (öncesinde veya
+    sonrasında başka karakter olamaz).
+  - Fatura tarihi bugünden sonra olamaz.
+  - Fatura tarihi sipariş tarihinden önce olamaz.
   - vendor_id ve buyer_id boş olamaz; temizlenip büyük harfe
     çevrilir.
 
@@ -173,15 +198,18 @@ Doğrulayıcı modları:
     eder (tarih sırası, tutar tutarlılığı).
 
 
-6. EŞLEŞTİRME KURALLARI (match_invoice)
+6. EŞLEŞTİRME KURALLARI (check_invoice_match)
 --------------------------------------------------------------------
 Aşağıdaki durumlarda "issues" listesine bir bulgu eklenir:
 
+  - Sipariş numarası eşleşmiyor (toplu akış yalnızca aynı
+    po_number'lı çiftleri karşılaştırdığı için bu bulgu API'de
+    ortaya çıkar)
   - Sipariş tarihi eşleşmiyor
   - Para birimi eşleşmiyor
   - Tedarikçi ID eşleşmiyor
-  - Toplam tutar farkı, sipariş tutarının %2'sini (tolerance=0.02)
-    aşıyor
+  - Toplam tutar farkı, sipariş tutarının toleransını
+    aşıyor (varsayılan %2; MATCH_TOLERANCE ile değiştirilebilir)
   - Bir malzeme faturada var ama siparişte yok
   - Bir malzeme siparişte var ama faturada yok
   - Aynı malzemede miktar veya fiyat farklı
@@ -210,6 +238,18 @@ matching_results.json
     "issues": []}]
 
 
+API uç noktaları (hepsi POST, gövde JSON)
+  /validate_purchase_order  Gövde: sipariş
+  /validate_invoice         Gövde: fatura
+  /match_invoice            Gövde: {"po_data": ..., "inv_data": ...}
+  /match_request            Gövde: {"purchase_order": ...,
+                                    "invoice": ...}
+
+Geçersiz veri 422 döner. /match_request, iki alandan biri eksikse
+400 döner. Eşleştirme uç noktaları po_number, invoice_number ve
+issues alanlarını döndürür; po_number siparişten alınır.
+
+
 8. TASARIM KARARLARI VE SINIRLAR
 --------------------------------------------------------------------
   - Hatalı kayıt işlemi durdurmaz; reddedilir ve sebebiyle
@@ -219,10 +259,10 @@ matching_results.json
     kendisini doğrulamaktan çok iç tutarlılığı sınar.
   - Dosya adları kodda sabittir (orders_test.csv vb.); komut satırı
     parametresi yoktur.
-  - Tüm kod tek dosyadadır. Büyürse şu bölünme önerilir:
+  - Uygulama kodu tek dosyadadır (ayarlar hariç). Büyürse şu bölünme önerilir:
         models.py     (Currency, LineItem, PurchaseOrder, Invoice)
         loader.py     (CSV okuma, gruplama, sözlük oluşturma)
-        matching.py   (match_invoice)
+        matching.py   (check_invoice_match)
         main.py       (akışı yöneten giriş noktası)
   - PurchaseOrder ve Invoice arasında tekrar eden doğrulayıcılar
     (tarih ayrıştırma, tutar kontrolü) ortak bir temel sınıfa
